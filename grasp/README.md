@@ -1,8 +1,10 @@
 # grasp
 
-> Understanding doesn't land in your lap. You have to reach for it.
+> "Agents make building software faster, but too fast to learn."
+>
+> From [Productive Friction: Keep Learning When Agents Write the Code](https://thelastsoftwareengineer.substack.com/p/productive-friction-keep-learning)
 
-Coding agents took away the struggle that used to teach us how a system works. `/grasp` puts a bit of it back.
+Coding agents strip away the friction that used to teach us how a system works. `/grasp` puts a bit of it back, on purpose.
 
 Run it after a change (yours or your agent's) and it opens a local page with a 3-5 minute drill on that diff. First you write down what you think the change does. Nothing else unlocks until you do.
 
