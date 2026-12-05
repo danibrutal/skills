@@ -8,6 +8,8 @@ Run it after a change (yours or your agent's) and it opens a local page with a 3
 
 It's most useful on code you don't know well: billing, auth, analytics, infra, someone else's service.
 
+<img src="docs/grasp-demo.gif" alt="grasp stepping through Guess, Picture, Who, Code, Quiz and Recap for a GA4 tracking change" width="800">
+
 ## How it goes
 
 1. **Guess.** What does it do, and what could it break? The page stays locked until you answer.
@@ -19,13 +21,36 @@ It's most useful on code you don't know well: billing, auth, analytics, infra, s
 
 ## Screenshots
 
-From the example drill in `assets/example.json`, a GA4 tracking change:
+From the example drill in `assets/example.json`, a GA4 tracking change.
 
-| | |
-|---|---|
-| **1. Guess**<br><img src="docs/screenshots/01-guess.png" alt="Guess step: write what the change does before seeing any explanation" width="420"> | **2. Picture**<br><img src="docs/screenshots/02-picture.png" alt="Picture step: concept chips and a before/after flow with new and risky steps marked" width="420"> |
-| **3. Who**<br><img src="docs/screenshots/03-who.png" alt="Who step: pick the stakeholder, finish their user story, compare with the ticket" width="420"> | **4. Code**<br><img src="docs/screenshots/04-code.png" alt="Code step: diff hunks with what, why and what breaks without it" width="420"> |
-| **5. Quiz**<br><img src="docs/screenshots/05-quiz.png" alt="Quiz step: a scenario question answered, with explanation and link to the hunk" width="420"> | **6. Recap**<br><img src="docs/screenshots/06-recap.png" alt="Recap step: scores, guess compared with key changes, weak spots and a one-line summary" width="420"> |
+<details>
+<summary>All six steps, full size</summary>
+
+**1. Guess**
+
+<img src="docs/screenshots/01-guess.png" alt="Guess step: write what the change does before seeing any explanation" width="800">
+
+**2. Picture**
+
+<img src="docs/screenshots/02-picture.png" alt="Picture step: concept chips and a before/after flow with new and risky steps marked" width="800">
+
+**3. Who**
+
+<img src="docs/screenshots/03-who.png" alt="Who step: pick the stakeholder, finish their user story, compare with the ticket" width="800">
+
+**4. Code**
+
+<img src="docs/screenshots/04-code.png" alt="Code step: diff hunks with what, why and what breaks without it" width="800">
+
+**5. Quiz**
+
+<img src="docs/screenshots/05-quiz.png" alt="Quiz step: a scenario question answered, with explanation and link to the hunk" width="800">
+
+**6. Recap**
+
+<img src="docs/screenshots/06-recap.png" alt="Recap step: scores, guess compared with key changes, weak spots and a one-line summary" width="800">
+
+</details>
 
 ## Install
 
