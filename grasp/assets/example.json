@@ -1,0 +1,122 @@
+{
+  "title": "feat(tracking): move add-to-cart to GA4 ecommerce",
+  "range": "staged changes vs HEAD",
+  "files": [
+    {"path": "components/AddToCartButton.tsx", "add": 1, "del": 1},
+    {"path": "lib/analytics/datalayer.ts", "add": 13, "del": 0},
+    {"path": "lib/analytics/mappers.ts", "add": 6, "del": 0}
+  ],
+  "concepts": [
+    {"name": "dataLayer", "def": "A global array on the page. Code pushes objects into it, and the tag manager reads them to decide which tags fire.", "where": "lib/analytics/datalayer.ts"},
+    {"name": "Ecommerce object", "def": "GA4's fixed shape for shop events: event name, currency, value and an `items` array. Reports only fill if the shape matches.", "where": "lib/analytics/mappers.ts"},
+    {"name": "Consent gate", "def": "Analytics tags may only run once the visitor allows them. Here `onConsent()` holds the code until that is known.", "where": "lib/consent/onConsent.ts"}
+  ],
+  "flow": {
+    "before": [{"t": "AddToCartButton"}, {"t": "dataLayer.push(\"addToCart\")", "k": "removed"}, {"t": "GTM"}],
+    "after": [
+      {"t": "AddToCartButton"},
+      {"t": "trackAddToCart()", "k": "new"},
+      {"t": "toGa4Item()", "k": "new"},
+      {"t": "onConsent(\"analytics\")", "k": "risky"},
+      {"t": "push {ecommerce:null}", "k": "risky"},
+      {"t": "push add_to_cart", "k": "new"},
+      {"t": "GTM → GA4"}
+    ]
+  },
+  "stakeholder": {
+    "mode": "pick",
+    "options": [
+      {"name": "Shopper", "role": "Buys a product on the site", "correct": false, "why": "They see nothing new. The button works exactly as before."},
+      {"name": "Marketing analyst", "role": "Reads the GA4 funnel reports", "correct": true, "why": "The ticket came from marketing. Since the GA4 move their funnel has shown almost no add-to-carts."},
+      {"name": "Privacy officer", "role": "Signs off on cookie compliance", "correct": false, "why": "Close. Consent matters to them, but it is a rule this change has to follow, not the reason it was made."},
+      {"name": "Customer service agent", "role": "Helps customers by phone", "correct": false, "why": "Not affected. Nothing they see or use changes."}
+    ],
+    "story": {
+      "as": "marketing analyst",
+      "text": "As a marketing analyst, I can **see add-to-carts and revenue in the GA4 funnel again**, so I can tell which campaigns actually sell.",
+      "source": "linked ticket SHOP-482 (example)"
+    }
+  },
+  "hunks": [
+    {
+      "file": "components/AddToCartButton.tsx", "line": 24, "risky": false,
+      "lines": [
+        "   const onClick = async () => {",
+        "-    window.dataLayer.push({ event: 'addToCart', product: product.name });",
+        "+    trackAddToCart(product, quantity);",
+        "     await addToCart(product.sku, quantity);",
+        "   };"
+      ],
+      "what": "The button stops building its own event and calls one helper.",
+      "why": "`addToCart` is a custom name. GA4's ecommerce reports only fill from the recommended `add_to_cart` event with an `items` array.",
+      "breaks": "The event fires, but funnel reports stay empty. Nothing errors."
+    },
+    {
+      "file": "lib/analytics/datalayer.ts", "line": 12, "risky": true,
+      "lines": [
+        "+export function pushEcommerce(event: string, ecommerce: Ga4Ecommerce) {",
+        "+  onConsent('analytics', () => {",
+        "+    window.dataLayer.push({ ecommerce: null });",
+        "+    window.dataLayer.push({ event, ecommerce });",
+        "+  });",
+        "+}",
+        "+",
+        "+export const trackAddToCart = (p: Product, qty: number) =>",
+        "+  pushEcommerce('add_to_cart', {",
+        "+    currency: 'EUR',",
+        "+    value: parsePrice(p.price) * qty,",
+        "+    items: [toGa4Item(p, qty)],",
+        "+  });"
+      ],
+      "what": "One function that every ecommerce event now goes through.",
+      "why": "`onConsent` runs the callback right away if analytics is allowed, later if the visitor accepts, and never if they decline. GTM merges every push into one shared state, so `{ ecommerce: null }` wipes the previous event first.",
+      "breaks": "Items from an earlier `view_item` can leak into this event."
+    },
+    {
+      "file": "lib/analytics/mappers.ts", "line": 5, "risky": false,
+      "lines": [
+        "+export const toGa4Item = (p: Product, qty: number): Ga4Item => ({",
+        "+  item_id: p.sku,",
+        "+  item_name: p.name,",
+        "+  price: parsePrice(p.price), // \"€12,50\" → 12.5",
+        "+  quantity: qty,",
+        "+});"
+      ],
+      "what": "Turns a shop product into GA4's item shape.",
+      "why": "The API returns prices as display text like `\"€12,50\"`. GA4 needs a number.",
+      "breaks": "`value` becomes `NaN` and that revenue disappears from reports, silently."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "A visitor declined analytics cookies and clicks Add to cart. What reaches the data layer?",
+      "options": ["The event, but without the items array", "Nothing: the callback never runs", "It is queued and sent on the next page load", "The event, flagged consent: false so GA4 can filter it"],
+      "answer": 1,
+      "why": "`onConsent` only calls back when analytics is allowed. If the visitor declines, neither push runs.",
+      "hunk": 1,
+      "topic": "Consent gate: what `onConsent` does when consent is declined"
+    },
+    {
+      "q": "You delete the { ecommerce: null } line. A visitor views product A, then adds product B. What can go wrong?",
+      "options": ["GTM throws and stops all tags", "Fields from A's view_item push can leak into B's add_to_cart", "add_to_cart is dropped as a duplicate", "Nothing, every push replaces the last one"],
+      "answer": 1,
+      "why": "GTM merges pushes into one shared data model. Clearing the ecommerce object makes each event start clean.",
+      "hunk": 1,
+      "topic": "GTM merges pushes: why the ecommerce object is cleared"
+    },
+    {
+      "q": "Marketing wants item_brand on every ecommerce event. Where do you add it, once?",
+      "options": ["AddToCartButton.tsx", "pushEcommerce() in datalayer.ts", "Only in the GTM container", "toGa4Item() in mappers.ts"],
+      "answer": 3,
+      "why": "Every event builds its items through `toGa4Item`, so one field there reaches all of them.",
+      "hunk": 2,
+      "topic": "Where item fields live (`toGa4Item`)"
+    }
+  ],
+  "keyChanges": [
+    "Switched to GA4's `add_to_cart` event with an `items` array",
+    "Pushes wait for analytics consent and clear the previous ecommerce object",
+    "Prices are converted from display text to numbers"
+  ],
+  "notCovered": ["`lib/analytics/types.ts`: new `Ga4Item` and `Ga4Ecommerce` types only"]
+}

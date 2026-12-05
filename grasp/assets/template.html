@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grasp</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Grasp drill page. Content comes only from the JSON in #data (see scripts/build.py).
+   Steps: guess -> picture -> who -> code -> quiz -> recap. Picture and who are skipped when their data is null. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1613);--ink:light-dark(#0f1a17,#e8f1ec);--mut:light-dark(#55635e,#9db0a8);--band:light-dark(#00463c,#062e28);--lime:#e6f5c8;--new:light-dark(#e6f5c8,#22402e);--coral:#ff6f59;--line:light-dark(#dfe6e2,#25352f);--surf:light-dark(#f4f7f5,#12201c);--add:light-dark(#e3f6d6,#183722);--del:light-dark(#fde2dc,#3d1d18);--ok:light-dark(#0f7a4a,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h2{font-size:clamp(24px,3.4vw,32px);text-wrap:balance}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:max(4vw,16px)}
+button{font:inherit;cursor:pointer}
+.btn{min-height:44px;padding:10px 20px;border-radius:10px;border:0;background:var(--band);color:#fff;font-weight:600}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.ghost{min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.ghost[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.hint{font-size:14px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}
+textarea,input[type=text]{width:100%;font:16px/1.5 Inter,sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px 14px}
+textarea{resize:vertical}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--band);color:#fff;padding-block:22px 0}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+header h1{font-size:clamp(26px,3.6vw,38px)}
+header p{margin:4px 0 0;color:var(--lime);font-size:15px}
+.clock{font:600 15px "JetBrains Mono",monospace;background:rgba(255,255,255,.12);padding:8px 12px;border-radius:8px;white-space:nowrap}
+.stops{display:grid;margin-top:22px;position:relative}
+.stops::before{content:"";position:absolute;left:8%;right:8%;top:9px;height:4px;background:rgba(255,255,255,.25)}
+.stop{position:relative;text-align:center;padding-bottom:16px;font-size:14px;color:rgba(255,255,255,.6)}
+.stop i{display:block;width:22px;height:22px;margin:0 auto 6px;border-radius:50%;background:var(--band);border:4px solid rgba(255,255,255,.35)}
+.stop.done{color:#fff}.stop.done i{background:var(--lime);border-color:var(--lime)}
+.stop.on{color:#fff;font-weight:600}.stop.on i{background:#fff;border-color:var(--coral)}
+@media(max-width:520px){.stop span{font-size:12px}}
+
+main{padding-block:28px 48px}
+.panel{display:none}.panel.on{display:block;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.lead{color:var(--mut);margin:8px 0 20px;max-width:62ch}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.file{font:13px "JetBrains Mono",monospace;background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:6px 10px;overflow-wrap:anywhere}
+.file b{color:var(--ok)}.file s{color:var(--coral);text-decoration:none;font-weight:600}
+
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font-weight:600}
+.chip[aria-expanded=true]{background:var(--band);color:#fff;border-color:var(--band)}
+.def{min-height:52px;margin:0 0 22px;color:var(--mut);max-width:70ch}
+.def code{font-size:13px}
+.flow{border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:10px;background:var(--surf)}
+.flow h3{margin:0 0 10px;font:600 14px Inter,sans-serif;color:var(--mut)}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0}
+.node{font:13px "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.node.new{background:var(--new);border-color:transparent}
+.node.risky{background:var(--new);border-color:transparent;box-shadow:inset 0 0 0 2px var(--coral)}
+.node.removed{text-decoration:line-through;color:var(--mut)}
+.arr{padding:0 6px;color:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mut);margin-bottom:18px}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:var(--new)}
+.legend span.r::before{background:transparent;box-shadow:inset 0 0 0 2px var(--coral)}
+
+.ppl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-bottom:14px}
+.who{display:flex;flex-direction:column;gap:4px;text-align:left;min-height:84px;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.who b{font-size:16px}.who span{font-size:14px;color:var(--mut)}
+.who:hover:not(:disabled){border-color:var(--band)}
+.who:disabled{cursor:default;opacity:.55}
+.who.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--bg));opacity:1}
+.who.no{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 10%,var(--bg));opacity:1}
+.story{display:none;margin-top:22px;max-width:760px}.story.on{display:block}
+.story h3{font-size:20px;margin-bottom:4px}
+.why{display:none;border-left:4px solid var(--band);background:var(--surf);border-radius:0 12px 12px 0;padding:14px 16px;margin-top:14px}
+.why.on{display:block}.why p{margin:0}
+.rate{display:none;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}.rate.on{display:flex}
+.ask label{display:block;margin:14px 0 6px}
+
+.hunk{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:16px}
+.hh{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--surf);border-bottom:1px solid var(--line);font:13px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.risk{font:600 12px Inter,sans-serif;color:#fff;background:var(--coral);padding:3px 8px;border-radius:999px}
+.hb{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.hb.solo{grid-template-columns:minmax(0,1fr)}
+.hb pre{margin:0;padding:12px 0;overflow-x:auto;line-height:1.6}
+.hb pre div{padding:0 14px;white-space:pre}
+.hb pre .a{background:var(--add)}.hb pre .d{background:var(--del)}
+.note{padding:14px 16px;border-left:1px solid var(--line);font-size:15px}
+.note p{margin:0 0 8px}.note b{display:block;font-size:13px;color:var(--mut)}
+.note code,.fb code,.why code{font-size:13px;background:var(--surf);padding:1px 4px;border-radius:4px}
+details.nc{margin:0 0 18px;color:var(--mut);font-size:14px}
+@media(max-width:720px){.hb{grid-template-columns:minmax(0,1fr)}.note{border-left:0;border-top:1px solid var(--line)}}
+
+.qcard{border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px);max-width:760px}
+.qn{font-size:14px;color:var(--mut);margin:0 0 6px}
+.qcard h2{font-size:clamp(20px,2.6vw,26px);margin-bottom:18px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;min-height:48px;padding:12px 16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.opt:hover:not(:disabled){border-color:var(--band)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--bg))}
+.opt.no{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 12%,var(--bg))}
+.opt:disabled{cursor:default}
+.fb{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--surf);display:none}
+.fb.on{display:block}.fb strong{display:block;margin-bottom:4px}
+.link{background:none;border:0;padding:0;color:var(--ok);font-weight:600;text-decoration:underline}
+
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:12px;margin:18px 0 26px;max-width:760px}
+.score div{background:var(--surf);border-radius:12px;padding:14px}
+.score b{display:block;font:700 clamp(28px,4vw,40px) "Inter Tight",sans-serif;line-height:1}
+.score span{font-size:14px;color:var(--mut)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:22px}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px}
+.box h3{font:700 16px Inter,sans-serif;margin:0 0 10px}
+.box blockquote{margin:0 0 12px;padding-left:12px;border-left:3px solid var(--line);color:var(--mut);font-style:italic}
+.tick{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:6px 0;font-size:15px;cursor:pointer}
+.tick input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--band)}
+.weak{font-size:15px;margin:0;padding-left:18px}
+@media(max-width:640px){.cols{grid-template-columns:minmax(0,1fr)}}
+
+.peek{position:fixed;inset:0;background:rgba(5,15,12,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.peek.on{display:flex}
+.peek>div{background:var(--bg);border-radius:16px;max-width:900px;width:100%;max-height:85vh;overflow:auto;padding:16px}
+.peek .row{margin:0 0 12px;justify-content:space-between}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div><h1>Grasp</h1><p><code id="title" style="color:inherit"></code></p></div>
+      <div class="clock" id="clock" aria-label="Time spent">0:00</div>
+    </div>
+    <div class="stops" id="stops"></div>
+  </div>
+</header>
+
+<main class="wrap">
+<section class="panel" id="p-guess">
+  <h2>Before anything: what did this change do?</h2>
+  <p class="lead">One or two sentences: what changed, and what could it break? A wrong guess is fine. That's where you learn the most.</p>
+  <div class="files" id="files"></div>
+  <label for="guess" class="hint">Your guess (no peeking, no asking the agent)</label>
+  <textarea id="guess" rows="3" placeholder="It changes… and it might break…"></textarea>
+  <div class="row"><button class="btn" id="lock" disabled>Lock in my guess</button><span class="hint" id="cnt">5 more words</span></div>
+</section>
+
+<section class="panel" id="p-picture">
+  <h2>The big picture</h2>
+  <div id="conceptBox"><p class="lead">The ideas you need for this diff. Tap each one.</p><div class="chips" id="chips"></div><p class="def" id="def">&nbsp;</p></div>
+  <div id="flowBox">
+    <div class="flow"><h3>Before</h3><div class="line" id="before"></div></div>
+    <div class="flow"><h3>After</h3><div class="line" id="after"></div></div>
+    <div class="legend"><span>New in this diff</span><span class="r">Risky: read closely</span></div>
+  </div>
+  <button class="btn next">Continue</button>
+</section>
+
+<section class="panel" id="p-who">
+  <div id="pickMode">
+    <h2>Who is this change for?</h2>
+    <p class="lead">Pick the one person who asked for it, or whose work it is meant to improve. Not everyone it touches.</p>
+    <div class="ppl" id="ppl"></div>
+    <div class="fb" id="shFb"></div>
+    <div class="story" id="story">
+      <h3>Finish their sentence</h3>
+      <label for="storyIn" class="hint" id="storyLabel"></label>
+      <textarea id="storyIn" rows="2" placeholder="…see / do / stop worrying about…"></textarea>
+      <div class="row"><button class="btn" id="reveal" disabled>Show the real one</button></div>
+      <div class="why" id="storyAns"></div>
+      <div class="rate" id="rate"><span class="hint">Did you have it?</span><button class="ghost" data-r="yes">Yes</button><button class="ghost" data-r="partly">Partly</button><button class="ghost" data-r="no">No</button></div>
+    </div>
+  </div>
+  <div id="askMode" class="ask">
+    <h2>Who is this change for?</h2>
+    <p class="lead">No ticket or description names a stakeholder, so this one is on you. Your answer goes into the results.</p>
+    <label for="askWho" class="hint">Who asked for it, or whose work does it improve?</label>
+    <input type="text" id="askWho" placeholder="e.g. the marketing team">
+    <label for="askStory" class="hint">As that person, I can now…</label>
+    <textarea id="askStory" rows="2"></textarea>
+  </div>
+  <div class="row"><button class="btn next" id="whoNext" disabled>Show me the code</button></div>
+</section>
+
+<section class="panel" id="p-code">
+  <h2>What changed, in the order data flows</h2>
+  <p class="lead">Read the notes on the right. Once the quiz starts this closes. You can still peek, but peeks are counted.</p>
+  <div id="hunks"></div>
+  <details class="nc" id="ncBox"><summary>Not covered here</summary><ul id="nc"></ul></details>
+  <button class="btn next" id="toQuiz">Start the quiz</button>
+</section>
+
+<section class="panel" id="p-quiz">
+  <div class="qcard">
+    <p class="qn" id="qn"></p>
+    <h2 id="qq"></h2>
+    <div class="opts" id="opts"></div>
+    <div class="fb" id="fb"></div>
+    <div class="row"><button class="ghost" id="peekBtn">Peek at code (<span id="pk">0</span>)</button><button class="btn" id="qnext" disabled>Next</button></div>
+  </div>
+</section>
+
+<section class="panel" id="p-recap">
+  <h2 id="rh">Done</h2>
+  <div class="score" id="score"></div>
+  <div class="cols">
+    <div class="box"><h3>Your guess vs what changed</h3><blockquote id="yg"></blockquote><p class="hint" style="margin:0 0 4px">Tick what your guess covered. Be honest, nobody's grading.</p><div id="keys"></div></div>
+    <div class="box"><h3>Weak spots to revisit</h3><ul class="weak" id="weak"></ul></div>
+  </div>
+  <label for="one" class="hint"><b style="color:var(--ink)">Last step:</b> say it in one line. What changed, and who is better off?</label>
+  <textarea id="one" rows="2"></textarea>
+  <div class="row"><button class="btn" id="copyRes" disabled>Copy results for Claude</button><button class="ghost" id="copyOne" disabled>Copy one-liner</button><button class="ghost" id="again">Run again</button><span class="hint" id="copied"></span></div>
+  <details id="resBox" style="margin-top:14px"><summary class="hint">Results text</summary><textarea id="res" rows="10" readonly style="margin-top:8px;font:13px/1.5 'JetBrains Mono',monospace"></textarea></details>
+</section>
+</main>
+
+<div class="peek" id="peek" role="dialog" aria-modal="true" aria-label="Code peek"><div><div class="row"><b>Peek</b><button class="ghost" id="closePeek">Close</button></div><div id="peekBody"></div></div></div>
+
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+const words=s=>s.trim().split(/\s+/).filter(Boolean).length;
+const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+const hasPic=!!((D.concepts&&D.concepts.length)||D.flow);
+const S=['guess',...(hasPic?['picture']:[]),...(D.stakeholder?['who']:[]),'code','quiz','recap'];
+const L={guess:'Guess',picture:'Picture',who:'Who',code:'Code',quiz:'Quiz',recap:'Recap'};
+const est=Math.max(2,Math.round(1+(hasPic?.5:0)+(D.stakeholder?.75:0)+D.hunks.length*.3+D.quiz.length*.4));
+let cur=0,qi=0,score=0,peeks=0,missed=[],t0=Date.now(),tEnd=0,picked=null,sh={ok:null,self:null};
+
+$('#title').textContent=D.title;
+document.title='Grasp: '+D.title;
+const tick=()=>{$('#clock').textContent=fmt((tEnd||Date.now())-t0)+' / ~'+est+' min'};
+tick();setInterval(tick,1000);
+
+function go(i){
+ cur=i;const k=S[i];
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id=='p-'+k));
+ $('#stops').style.gridTemplateColumns=`repeat(${S.length},minmax(0,1fr))`;
+ $('#stops').innerHTML=S.map((s,j)=>`<div class="stop ${j<i?'done':j==i?'on':''}"><i></i><span>${L[s]}</span></div>`).join('');
+ if(k=='quiz')showQ();
+ if(k=='recap')recap();
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('.next').forEach(b=>b.addEventListener('click',()=>go(cur+1)));
+
+// guess
+const add=D.files.reduce((s,f)=>s+f.add,0),del=D.files.reduce((s,f)=>s+f.del,0);
+$('#files').innerHTML=D.files.map(f=>`<span class="file">${esc(f.path)} <b>+${f.add}</b>${f.del?` <s>−${f.del}</s>`:''}</span>`).join('')+(D.files.length>1?`<span class="file">${D.files.length} files · <b>+${add}</b> <s>−${del}</s></span>`:'');
+$('#guess').addEventListener('input',e=>{const w=words(e.target.value);$('#lock').disabled=w<5;$('#cnt').textContent=w<5?`${5-w} more word${5-w==1?'':'s'}`:'Ready'});
+$('#lock').addEventListener('click',()=>{$('#guess').readOnly=true;go(1)});
+
+// picture
+if(D.concepts&&D.concepts.length){
+ $('#chips').innerHTML=D.concepts.map((c,i)=>`<button class="chip" aria-expanded="false" data-c="${i}">${esc(c.name)}</button>`).join('');
+ $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-expanded',x==b));const c=D.concepts[b.dataset.c];$('#def').innerHTML=md(c.def)+(c.where?` <span class="hint">· <code>${esc(c.where)}</code></span>`:'')});
+}else $('#conceptBox').style.display='none';
+const line=a=>a.map(n=>`<span class="node ${esc(n.k||'')}">${esc(n.t)}</span>`).join('<span class="arr">→</span>');
+if(D.flow){$('#before').innerHTML=line(D.flow.before);$('#after').innerHTML=line(D.flow.after)}else $('#flowBox').style.display='none';
+
+// who
+const W=D.stakeholder;
+if(W&&W.mode=='pick'){
+ $('#askMode').style.display='none';
+ $('#ppl').innerHTML=W.options.map((p,i)=>`<button class="who" data-p="${i}"><b>${esc(p.name)}</b><span>${esc(p.role)}</span></button>`).join('');
+ $('#storyLabel').innerHTML=`As a <b style="color:var(--ink)">${esc(W.story.as)}</b>, I can now…`;
+ $('#storyAns').innerHTML=`<p>${md(W.story.text)}</p><p class="hint" style="margin-top:6px">Source: ${esc(W.story.source)}</p>`;
+ $('#ppl').addEventListener('click',e=>{
+  const b=e.target.closest('.who');if(!b||sh.ok!==null)return;
+  const i=+b.dataset.p,ci=W.options.findIndex(p=>p.correct);picked=W.options[i].name;sh.ok=i==ci;
+  document.querySelectorAll('.who').forEach((x,j)=>{x.disabled=true;if(j==ci)x.classList.add('ok');else if(j==i)x.classList.add('no')});
+  $('#shFb').innerHTML=`<strong>${sh.ok?'Right.':'Not quite.'}</strong>${md(W.options[i].why)}${sh.ok?'':' <b>'+esc(W.options[ci].name)+':</b> '+md(W.options[ci].why)}`;
+  $('#shFb').className='fb on';$('#story').classList.add('on');
+ });
+ $('#storyIn').addEventListener('input',e=>{$('#reveal').disabled=words(e.target.value)<3});
+ $('#reveal').addEventListener('click',()=>{$('#storyIn').readOnly=true;$('#reveal').disabled=true;$('#storyAns').classList.add('on');$('#rate').classList.add('on')});
+ $('#rate').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;sh.self=b.dataset.r;document.querySelectorAll('#rate [data-r]').forEach(x=>x.setAttribute('aria-pressed',x==b));$('#whoNext').disabled=false});
+}else if(W){
+ $('#pickMode').style.display='none';
+ const chk=()=>{$('#whoNext').disabled=!(words($('#askWho').value)>=1&&words($('#askStory').value)>=3)};
+ $('#askWho').addEventListener('input',chk);$('#askStory').addEventListener('input',chk);
+}
+
+// code
+const hunkHTML=(h,i,notes)=>`<div class="hunk"><div class="hh"><span>${i+1}. ${esc(h.file)}:${h.line}</span>${h.risky?'<span class="risk">Risky</span>':''}</div><div class="hb${notes?'':' solo'}"><pre>${h.lines.map(l=>`<div class="${l[0]=='+'?'a':l[0]=='-'?'d':''}">${esc(l)}</div>`).join('')}</pre>${notes?`<div class="note"><p><b>What</b>${md(h.what)}</p><p><b>Why</b>${md(h.why)}</p><p><b>Breaks without it</b>${md(h.breaks)}</p></div>`:''}</div></div>`;
+$('#hunks').innerHTML=D.hunks.map((h,i)=>hunkHTML(h,i,true)).join('');
+if(D.notCovered&&D.notCovered.length)$('#nc').innerHTML=D.notCovered.map(n=>`<li>${md(n)}</li>`).join('');else $('#ncBox').style.display='none';
+$('#toQuiz').textContent=`Start the quiz (${D.quiz.length} questions)`;
+
+// quiz
+function showQ(){
+ const q=D.quiz[qi];
+ $('#qn').textContent=`Question ${qi+1} of ${D.quiz.length}`;
+ $('#qq').textContent=q.q;
+ $('#opts').innerHTML=q.options.map((o,i)=>`<button class="opt" data-i="${i}">${md(o)}</button>`).join('');
+ $('#fb').className='fb';$('#qnext').disabled=true;
+ $('#qnext').textContent=qi==D.quiz.length-1?'See my recap':'Next';
+}
+$('#opts').addEventListener('click',e=>{
+ const b=e.target.closest('.opt');if(!b||b.disabled)return;
+ const q=D.quiz[qi],right=+b.dataset.i==q.answer;
+ document.querySelectorAll('.opt').forEach((x,j)=>{x.disabled=true;if(j==q.answer)x.classList.add('ok')});
+ if(right)score++;else{b.classList.add('no');missed.push(q.topic)}
+ $('#fb').innerHTML=`<strong>${right?'Right.':'Not quite.'}</strong>${md(q.why)}${q.hunk!=null?` <button class="link" data-h="${q.hunk}">See hunk ${q.hunk+1}</button>`:''}`;
+ $('#fb').className='fb on';$('#qnext').disabled=false;
+});
+const peek=(h,count)=>{if(count){peeks++;$('#pk').textContent=peeks}$('#peekBody').innerHTML=h==null?D.hunks.map((x,i)=>hunkHTML(x,i,false)).join(''):hunkHTML(D.hunks[h],h,true);$('#peek').classList.add('on');$('#closePeek').focus()};
+$('#fb').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)peek(+b.dataset.h,false)});
+$('#peekBtn').addEventListener('click',()=>peek(null,true));
+const close=()=>$('#peek').classList.remove('on');
+$('#closePeek').addEventListener('click',close);
+$('#peek').addEventListener('click',e=>{if(e.target.id=='peek')close()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')close()});
+$('#qnext').addEventListener('click',()=>{if(qi<D.quiz.length-1){qi++;showQ()}else go(cur+1)});
+
+// recap
+function weakList(){
+ const w=[...missed];
+ if(W&&W.mode=='pick'){const c=W.options.find(p=>p.correct);if(!sh.ok)w.push(`Who this was for: ${c.name}`);if(sh.self&&sh.self!='yes')w.push(`What the ${W.story.as} gets out of it`)}
+ return w;
+}
+function results(){
+ const keys=[...document.querySelectorAll('#keys input')];
+ const miss=keys.filter(k=>!k.checked).map(k=>D.keyChanges[k.dataset.k]);
+ const r=['grasp results',`range: ${D.range}`,`title: ${D.title}`,`time: ${fmt(tEnd-t0)} (target ~${est} min), code peeks: ${peeks}`,`guess: "${$('#guess').value.trim()}"`,`guess covered (self-rated): ${keys.length-miss.length}/${keys.length}${miss.length?' — missed: '+miss.join('; '):''}`];
+ if(W&&W.mode=='pick')r.push(`stakeholder: ${sh.ok?'correct':'wrong'} (picked: ${picked})`,`their story: "${$('#storyIn').value.trim()}" — self-rated: ${sh.self}`);
+ else if(W)r.push(`stakeholder (no ticket, named by me): ${$('#askWho').value.trim()}`,`their story: "As that person, I can now ${$('#askStory').value.trim()}"`);
+ r.push(`quiz: ${score}/${D.quiz.length}${missed.length?' — missed: '+missed.join('; '):''}`,`one-liner: "${$('#one').value.trim()}"`);
+ return r.join('\n');
+}
+function recap(){
+ tEnd=Date.now();tick();
+ $('#rh').textContent=score==D.quiz.length?'Clean run.':score?'Good. Minutes well spent.':'Now you know where to look.';
+ const tiles=[[`${score}/${D.quiz.length}`,'quiz correct']];
+ if(W&&W.mode=='pick')tiles.push([sh.ok?'✓':'✗','stakeholder']);
+ tiles.push([fmt(tEnd-t0),'time'],[peeks,'code peeks']);
+ $('#score').innerHTML=tiles.map(([b,s])=>`<div><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+ $('#yg').textContent=$('#guess').value.trim();
+ $('#keys').innerHTML=D.keyChanges.map((k,i)=>`<label class="tick"><input type="checkbox" data-k="${i}"><span>${md(k)}</span></label>`).join('');
+ const w=weakList();
+ $('#weak').innerHTML=w.length?w.map(m=>`<li>${md(m)}</li>`).join(''):'<li>None this time. Next time goes one level deeper.</li>';
+ $('#res').value=results();
+}
+$('#keys').addEventListener('change',()=>{$('#res').value=results()});
+$('#one').addEventListener('input',e=>{const ok=words(e.target.value)>=5;$('#copyRes').disabled=!ok;$('#copyOne').disabled=!ok;$('#res').value=results()});
+async function copy(text){
+ try{await navigator.clipboard.writeText(text);$('#copied').textContent='Copied'}
+ catch(err){$('#resBox').open=true;const t=$('#res');t.value=text;t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e2){}$('#copied').textContent=ok?'Copied':'Select the text below and copy it'}
+}
+$('#copyRes').addEventListener('click',()=>copy(results()));
+$('#copyOne').addEventListener('click',()=>copy($('#one').value.trim()));
+$('#again').addEventListener('click',()=>location.reload());
+
+go(0);
+}
+</script>
+</body>
+</html>
